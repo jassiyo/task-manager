@@ -50,8 +50,7 @@
 .delete:hover { color: var(--danger); }
 
 .editForm { flex: 1; display: grid; gap: 0.5rem; }
-.editRow { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-start; }
-.grow { flex: 1; min-width: 7rem; }
+.editActions { display: flex; gap: 0.5rem; }
 
 .save {
   background: var(--accent);
@@ -61,7 +60,6 @@
   padding: 0.35rem 1rem;
   font-weight: 600;
 }
-
 
 @media (max-width: 480px) {
   .item { flex-wrap: wrap; }

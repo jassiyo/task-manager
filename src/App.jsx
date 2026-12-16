@@ -1,68 +1,56 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useTasks, PRIORITIES } from './TaskContext';
-import { load, save } from './storage';
+import { useMemo, useState } from 'react';
+import { useTasks } from './context/TaskContext';
+import { useTheme } from './hooks/useTheme';
+import { getCategories, paginate, selectTasks } from './utils/taskView';
 import TaskForm from './components/TaskForm';
 import Toolbar from './components/Toolbar';
 import TaskList from './components/TaskList';
 import Pagination from './components/Pagination';
+import UndoToast from './components/UndoToast';
 import styles from './App.module.css';
 
-const FILTERS = {
-  all: () => true,
-  active: (t) => !t.completed,
-  completed: (t) => t.completed,
-};
+export const PAGE_SIZE = 5;
 
-// Tasks without a due date sort last.
-const SORTS = {
-  created: (a, b) => b.createdAt - a.createdAt,
-  due: (a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'),
-  priority: (a, b) => PRIORITIES.indexOf(b.priority) - PRIORITIES.indexOf(a.priority),
-};
+const DEFAULT_VIEW = { filter: 'all', sort: 'created', category: '' };
 
-const PAGE_SIZE = 5;
-
-const prefersDark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+function getEmptyMessage(totalCount, { filter, category }) {
+  if (totalCount === 0) return 'No tasks yet. Add one above to get started.';
+  if (filter === 'active' && !category) return 'Nothing left to do. 🎉';
+  const what = filter === 'all' ? 'tasks' : `${filter} tasks`;
+  return category ? `No ${what} in #${category}.` : `No ${what} yet.`;
+}
 
 export default function App() {
-  const { tasks } = useTasks();
-  const [filter, setFilter] = useState('all');
-  const [sort, setSort] = useState('created');
-  const [category, setCategory] = useState('');
+  const { tasks, saveFailed } = useTasks();
+  const [theme, toggleTheme] = useTheme();
+  const [view, setView] = useState(DEFAULT_VIEW);
   const [page, setPage] = useState(1);
-  const [theme, setTheme] = useState(() => load('theme', prefersDark() ? 'dark' : 'light'));
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    save('theme', theme);
-  }, [theme]);
+  const categories = useMemo(() => getCategories(tasks), [tasks]);
 
-  const categories = useMemo(
-    () => [...new Set(tasks.map((t) => t.category).filter(Boolean))].sort(),
-    [tasks]
-  );
+  // If the selected category's last task is deleted, fall back to showing all categories.
+  const category = categories.includes(view.category) ? view.category : '';
+  const effectiveView = { ...view, category };
 
   const visible = useMemo(
-    () =>
-      tasks
-        .filter(FILTERS[filter])
-        .filter((t) => !category || t.category === category)
-        .sort(SORTS[sort]),
-    [tasks, filter, sort, category]
+    () => selectTasks(tasks, { filter: view.filter, sort: view.sort, category }),
+    [tasks, view.filter, view.sort, category]
   );
+  const current = paginate(visible, page, PAGE_SIZE);
 
-  // Clamp so deleting the last task on a page never leaves you on an empty page.
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageTasks = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  // Changing what's shown should start from the first page.
-  const resetPage = (setter) => (value) => {
-    setter(value);
+  // Any change to what is shown starts from the first page.
+  function changeView(changes) {
+    setView((v) => ({ ...v, ...changes }));
     setPage(1);
-  };
+  }
 
-  const activeCount = tasks.filter((t) => !t.completed).length;
+  // Make sure a newly added task is actually visible instead of hidden by the current filters.
+  function handleAdded(task) {
+    const changes = {};
+    if (view.filter === 'completed') changes.filter = 'all';
+    if (view.category && view.category !== task.category) changes.category = '';
+    changeView(changes);
+  }
 
   return (
     <main className={styles.app}>
@@ -70,30 +58,29 @@ export default function App() {
         <h1>Tasks</h1>
         <button
           className={styles.theme}
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onClick={toggleTheme}
           aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
         >
           {theme === 'dark' ? '☀️' : '🌙'}
         </button>
       </header>
 
-      <TaskForm categories={categories} onAdd={() => setPage(1)} />
+      {saveFailed && (
+        <p className={styles.warning} role="alert">
+          Your changes can't be saved in this browser (storage is full or disabled). They will be lost when you close
+          this tab.
+        </p>
+      )}
 
-      <Toolbar
-        filter={filter}
-        onFilter={resetPage(setFilter)}
-        sort={sort}
-        onSort={resetPage(setSort)}
-        category={category}
-        onCategory={resetPage(setCategory)}
-        categories={categories}
-        activeCount={activeCount}
-        hasCompleted={tasks.length > activeCount}
-      />
+      <TaskForm onAdded={handleAdded} />
 
-      <TaskList tasks={pageTasks} totalCount={tasks.length} filter={filter} categories={categories} />
+      <Toolbar view={effectiveView} onViewChange={changeView} categories={categories} />
 
-      <Pagination page={currentPage} pageCount={pageCount} onPage={setPage} />
+      <TaskList tasks={current.items} emptyMessage={getEmptyMessage(tasks.length, effectiveView)} />
+
+      <Pagination page={current.page} pageCount={current.pageCount} onPageChange={setPage} />
+
+      <UndoToast />
     </main>
   );
 }

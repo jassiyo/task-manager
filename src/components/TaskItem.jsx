@@ -1,86 +1,57 @@
 import { useState } from 'react';
-import { useTasks, PRIORITIES } from '../TaskContext';
-import { validateTask, today, MAX_TITLE, MAX_CATEGORY } from '../validate';
-import Field from './Field';
+import { useTasks } from '../context/TaskContext';
+import { useTaskForm } from '../hooks/useTaskForm';
+import { formatDate, isOverdue, today } from '../utils/date';
+import TaskFields from './TaskFields';
 import styles from './TaskItem.module.css';
 
-function formatDate(iso) {
-  return new Date(`${iso}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+function EditTaskForm({ task, onDone }) {
+  const { tasks, updateTask } = useTasks();
+  const form = useTaskForm(
+    { title: task.title, dueDate: task.dueDate, priority: task.priority, category: task.category },
+    { tasks, editingId: task.id, originalDueDate: task.dueDate }
+  );
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!form.validate(e.currentTarget)) return;
+    updateTask(task.id, form.values);
+    onDone();
+  }
+
+  // An existing task may keep a due date that has since passed.
+  const minDate = task.dueDate && task.dueDate < today() ? task.dueDate : today();
+
+  return (
+    <form
+      className={styles.editForm}
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => e.key === 'Escape' && onDone()}
+      noValidate
+      aria-label={`Edit "${task.title}"`}
+    >
+      <TaskFields form={form} minDate={minDate} autoFocus />
+      <div className={styles.editActions}>
+        <button type="submit" className={styles.save}>Save</button>
+        <button type="button" className={styles.ghost} onClick={onDone}>Cancel</button>
+      </div>
+    </form>
+  );
 }
 
-export default function TaskItem({ task, categories }) {
-  const { dispatch } = useTasks();
+export default function TaskItem({ task }) {
+  const { toggleTask, deleteTask } = useTasks();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(task);
-  const [submitted, setSubmitted] = useState(false);
-  const validate = () => validateTask(draft, { originalDueDate: task.dueDate });
-  const errors = submitted ? validate() : {};
-
-  const overdue = !task.completed && task.dueDate && task.dueDate < today();
-
-  function startEdit() {
-    setDraft({ priority: 'medium', dueDate: '', category: '', ...task });
-    setSubmitted(false);
-    setEditing(true);
-  }
-
-  function saveEdit(e) {
-    e.preventDefault();
-    if (Object.keys(validate()).length) return setSubmitted(true);
-    dispatch({
-      type: 'update',
-      id: task.id,
-      changes: {
-        title: draft.title.trim(),
-        dueDate: draft.dueDate,
-        priority: draft.priority,
-        category: draft.category.trim(),
-      },
-    });
-    setEditing(false);
-  }
-
-  const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
 
   if (editing) {
     return (
       <li className={styles.item}>
-        <form
-          className={styles.editForm}
-          onSubmit={saveEdit}
-          onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
-          noValidate
-        >
-          <Field label="Title" required error={errors.title}>
-            <input value={draft.title} onChange={set('title')} maxLength={MAX_TITLE + 20} autoFocus />
-          </Field>
-          <div className={styles.editRow}>
-            <Field label="Due date" required error={errors.dueDate}>
-              <input type="date" value={draft.dueDate} onChange={set('dueDate')} />
-            </Field>
-            <Field label="Priority" required error={errors.priority}>
-              <select value={draft.priority} onChange={set('priority')}>
-                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </Field>
-            <Field label="Category" error={errors.category} className={styles.grow}>
-              <input
-                value={draft.category}
-                onChange={set('category')}
-                placeholder="Optional"
-                list="categories"
-                maxLength={MAX_CATEGORY + 10}
-              />
-            </Field>
-          </div>
-          <div className={styles.editRow}>
-            <button type="submit" className={styles.save}>Save</button>
-            <button type="button" className={styles.ghost} onClick={() => setEditing(false)}>Cancel</button>
-          </div>
-        </form>
+        <EditTaskForm task={task} onDone={() => setEditing(false)} />
       </li>
     );
   }
+
+  const overdue = isOverdue(task);
 
   return (
     <li className={`${styles.item} ${task.completed ? styles.done : ''}`}>
@@ -88,30 +59,31 @@ export default function TaskItem({ task, categories }) {
         type="checkbox"
         className={styles.check}
         checked={task.completed}
-        onChange={() => dispatch({ type: 'toggle', id: task.id })}
-        aria-label={`Mark "${task.title}" ${task.completed ? 'active' : 'complete'}`}
+        onChange={() => toggleTask(task.id)}
+        aria-label={`Mark "${task.title}" as ${task.completed ? 'active' : 'complete'}`}
       />
 
-      <div className={styles.body} onDoubleClick={startEdit}>
+      <div className={styles.body} onDoubleClick={() => setEditing(true)}>
         <span className={styles.title}>{task.title}</span>
         <div className={styles.meta}>
-          {task.priority && (
-            <span className={`${styles.badge} ${styles[task.priority]}`}>{task.priority}</span>
-          )}
+          <span className={`${styles.badge} ${styles[task.priority]}`}>{task.priority}</span>
           {task.category && <span className={styles.tag}>#{task.category}</span>}
           {task.dueDate && (
             <span className={overdue ? styles.overdue : undefined}>
-              {overdue ? 'Overdue · ' : 'Due '}{formatDate(task.dueDate)}
+              {overdue ? 'Overdue · ' : 'Due '}
+              {formatDate(task.dueDate)}
             </span>
           )}
         </div>
       </div>
 
       <div className={styles.actions}>
-        <button className={styles.ghost} onClick={startEdit} aria-label={`Edit "${task.title}"`}>Edit</button>
+        <button className={styles.ghost} onClick={() => setEditing(true)} aria-label={`Edit "${task.title}"`}>
+          Edit
+        </button>
         <button
           className={`${styles.ghost} ${styles.delete}`}
-          onClick={() => dispatch({ type: 'delete', id: task.id })}
+          onClick={() => deleteTask(task)}
           aria-label={`Delete "${task.title}"`}
         >
           Delete

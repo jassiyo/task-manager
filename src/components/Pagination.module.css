@@ -21,3 +21,4 @@
   color: var(--accent-text);
   border-color: var(--accent);
 }
+.gap { align-self: center; color: var(--muted); padding: 0 0.15rem; }
