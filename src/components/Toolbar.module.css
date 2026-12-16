@@ -1,0 +1,39 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.75rem;
+}
+
+.filters {
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.filters button {
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 0.35rem 0.8rem;
+  color: var(--muted);
+}
+
+.filters .active { background: var(--accent); color: var(--accent-text); }
+
+.controls { display: flex; gap: 0.5rem; }
+
+.meta {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.clear { background: none; border: none; color: var(--muted); padding: 0; }
+.clear:hover { color: var(--danger); }
