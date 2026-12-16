@@ -50,10 +50,8 @@
 .delete:hover { color: var(--danger); }
 
 .editForm { flex: 1; display: grid; gap: 0.5rem; }
-.editTitle { width: 100%; }
-.editTitle[aria-invalid='true'] { border-color: var(--danger); }
-.editRow { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.editRow input:not([type='date']) { flex: 1; min-width: 7rem; }
+.editRow { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-start; }
+.grow { flex: 1; min-width: 7rem; }
 
 .save {
   background: var(--accent);
@@ -64,7 +62,6 @@
   font-weight: 600;
 }
 
-.error { color: var(--danger); margin: 0; font-size: 0.85rem; }
 
 @media (max-width: 480px) {
   .item { flex-wrap: wrap; }

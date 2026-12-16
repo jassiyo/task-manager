@@ -7,10 +7,10 @@
   gap: 0.6rem;
 }
 
-.row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: flex-start; }
 
-.title { flex: 1; min-width: 0; font-size: 1.05rem; }
-.title[aria-invalid='true'] { border-color: var(--danger); }
+.title { flex: 1; }
+.title input { font-size: 1.05rem; }
 
 .category { flex: 1; min-width: 8rem; }
 
@@ -20,7 +20,10 @@
   border: none;
   border-radius: 8px;
   padding: 0 1.25rem;
+  height: 2.6rem;
+  margin-top: 1.3rem; /* line up with the input, below its label */
   font-weight: 600;
 }
 
-.error { color: var(--danger); margin: 0; font-size: 0.9rem; }
+.hint { margin: 0; font-size: 0.75rem; color: var(--muted); }
+.hint span { color: var(--danger); }

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useTasks, PRIORITIES } from '../TaskContext';
-import { validateTitle, MAX_TITLE } from '../validate';
+import { validateTask, today, MAX_TITLE, MAX_CATEGORY } from '../validate';
+import Field from './Field';
 import styles from './TaskItem.module.css';
-
-const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
 
 function formatDate(iso) {
   return new Date(`${iso}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -13,20 +12,21 @@ export default function TaskItem({ task, categories }) {
   const { dispatch } = useTasks();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task);
-  const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const validate = () => validateTask(draft, { originalDueDate: task.dueDate });
+  const errors = submitted ? validate() : {};
 
   const overdue = !task.completed && task.dueDate && task.dueDate < today();
 
   function startEdit() {
-    setDraft(task);
-    setError('');
+    setDraft({ priority: 'medium', dueDate: '', category: '', ...task });
+    setSubmitted(false);
     setEditing(true);
   }
 
   function saveEdit(e) {
     e.preventDefault();
-    const err = validateTitle(draft.title);
-    if (err) return setError(err);
+    if (Object.keys(validate()).length) return setSubmitted(true);
     dispatch({
       type: 'update',
       id: task.id,
@@ -34,7 +34,7 @@ export default function TaskItem({ task, categories }) {
         title: draft.title.trim(),
         dueDate: draft.dueDate,
         priority: draft.priority,
-        category: (draft.category || '').trim(),
+        category: draft.category.trim(),
       },
     });
     setEditing(false);
@@ -51,30 +51,28 @@ export default function TaskItem({ task, categories }) {
           onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
           noValidate
         >
-          <input
-            className={styles.editTitle}
-            value={draft.title}
-            onChange={set('title')}
-            maxLength={MAX_TITLE + 20}
-            aria-label="Edit task"
-            aria-invalid={!!error}
-            autoFocus
-          />
+          <Field label="Title" required error={errors.title}>
+            <input value={draft.title} onChange={set('title')} maxLength={MAX_TITLE + 20} autoFocus />
+          </Field>
           <div className={styles.editRow}>
-            <input type="date" value={draft.dueDate || ''} onChange={set('dueDate')} aria-label="Due date" />
-            <select value={draft.priority || 'medium'} onChange={set('priority')} aria-label="Priority">
-              {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <input
-              value={draft.category || ''}
-              onChange={set('category')}
-              placeholder="Category"
-              list="categories"
-              maxLength={30}
-              aria-label="Category"
-            />
+            <Field label="Due date" required error={errors.dueDate}>
+              <input type="date" value={draft.dueDate} onChange={set('dueDate')} />
+            </Field>
+            <Field label="Priority" required error={errors.priority}>
+              <select value={draft.priority} onChange={set('priority')}>
+                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </Field>
+            <Field label="Category" error={errors.category} className={styles.grow}>
+              <input
+                value={draft.category}
+                onChange={set('category')}
+                placeholder="Optional"
+                list="categories"
+                maxLength={MAX_CATEGORY + 10}
+              />
+            </Field>
           </div>
-          {error && <p className={styles.error} role="alert">{error}</p>}
           <div className={styles.editRow}>
             <button type="submit" className={styles.save}>Save</button>
             <button type="button" className={styles.ghost} onClick={() => setEditing(false)}>Cancel</button>

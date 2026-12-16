@@ -1,70 +1,76 @@
 import { useState } from 'react';
 import { useTasks, PRIORITIES } from '../TaskContext';
-import { validateTitle, MAX_TITLE } from '../validate';
+import { validateTask, today, MAX_TITLE, MAX_CATEGORY } from '../validate';
+import Field from './Field';
 import styles from './TaskForm.module.css';
+
+const EMPTY = { title: '', dueDate: '', priority: 'medium', category: '' };
 
 export default function TaskForm({ categories, onAdd }) {
   const { dispatch } = useTasks();
-  const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [category, setCategory] = useState('');
-  const [error, setError] = useState('');
+  const [values, setValues] = useState(EMPTY);
+  // Errors show after the first submit attempt, then update live as the user fixes them.
+  const [submitted, setSubmitted] = useState(false);
+  const errors = submitted ? validateTask(values) : {};
+
+  const set = (field) => (e) => setValues({ ...values, [field]: e.target.value });
 
   function handleSubmit(e) {
     e.preventDefault();
-    const err = validateTitle(title);
-    if (err) return setError(err);
+    if (Object.keys(validateTask(values)).length) {
+      setSubmitted(true);
+      // Focus the first invalid field so keyboard and screen-reader users land on it.
+      requestAnimationFrame(() => e.target.querySelector('[aria-invalid="true"]')?.focus());
+      return;
+    }
     dispatch({
       type: 'add',
-      task: { title: title.trim(), dueDate, priority, category: category.trim() },
+      task: { ...values, title: values.title.trim(), category: values.category.trim() },
     });
     onAdd();
-    setTitle('');
-    setDueDate('');
-    setError('');
+    setValues({ ...EMPTY, priority: values.priority, category: values.category.trim() });
+    setSubmitted(false);
   }
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.row}>
-        <input
-          className={styles.title}
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            if (error) setError('');
-          }}
-          placeholder="What needs to be done?"
-          maxLength={MAX_TITLE + 20}
-          aria-label="New task"
-          aria-invalid={!!error}
-          aria-describedby={error ? 'task-error' : undefined}
-          autoFocus
-        />
+        <Field label="Title" required error={errors.title} className={styles.title}>
+          <input
+            value={values.title}
+            onChange={set('title')}
+            placeholder="What needs to be done?"
+            maxLength={MAX_TITLE + 20}
+            autoFocus
+          />
+        </Field>
         <button className={styles.add} type="submit">Add</button>
       </div>
 
       <div className={styles.row}>
-        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-label="Due date" />
-        <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority">
-          {PRIORITIES.map((p) => <option key={p} value={p}>{p} priority</option>)}
-        </select>
-        <input
-          className={styles.category}
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          placeholder="Category (optional)"
-          list="categories"
-          maxLength={30}
-          aria-label="Category"
-        />
+        <Field label="Due date" required error={errors.dueDate}>
+          <input type="date" value={values.dueDate} onChange={set('dueDate')} min={today()} />
+        </Field>
+        <Field label="Priority" required error={errors.priority}>
+          <select value={values.priority} onChange={set('priority')}>
+            {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </Field>
+        <Field label="Category" error={errors.category} className={styles.category}>
+          <input
+            value={values.category}
+            onChange={set('category')}
+            placeholder="Optional"
+            list="categories"
+            maxLength={MAX_CATEGORY + 10}
+          />
+        </Field>
         <datalist id="categories">
           {categories.map((c) => <option key={c} value={c} />)}
         </datalist>
       </div>
 
-      {error && <p id="task-error" className={styles.error} role="alert">{error}</p>}
+      <p className={styles.hint}><span aria-hidden="true">*</span> Required field</p>
     </form>
   );
 }

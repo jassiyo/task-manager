@@ -10,7 +10,7 @@ A small React task manager built with Vite, Context API + `useReducer`, and CSS 
 - Pagination (5 tasks per page)
 - Dark mode (follows system preference, remembered)
 - Tasks persist in `localStorage`; corrupt or unavailable storage is handled gracefully
-- Validation for empty / overly long task titles, empty states for every filter
+- Validation with required fields (title, due date, priority), per-field inline errors, no past due dates, empty states for every filter
 
 ## Structure
 ```
