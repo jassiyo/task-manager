@@ -3,7 +3,7 @@ import { useTasks, PRIORITIES } from '../TaskContext';
 import { validateTitle, MAX_TITLE } from '../validate';
 import styles from './TaskForm.module.css';
 
-export default function TaskForm({ categories }) {
+export default function TaskForm({ categories, onAdd }) {
   const { dispatch } = useTasks();
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -19,6 +19,7 @@ export default function TaskForm({ categories }) {
       type: 'add',
       task: { title: title.trim(), dueDate, priority, category: category.trim() },
     });
+    onAdd();
     setTitle('');
     setDueDate('');
     setError('');

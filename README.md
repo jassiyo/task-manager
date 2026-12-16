@@ -7,6 +7,7 @@ A small React task manager built with Vite, Context API + `useReducer`, and CSS 
 - Filter: All / Active / Completed, plus filter by category
 - Due dates (overdue highlighted), priority, categories
 - Sort by newest, due date, or priority
+- Pagination (5 tasks per page)
 - Dark mode (follows system preference, remembered)
 - Tasks persist in `localStorage`; corrupt or unavailable storage is handled gracefully
 - Validation for empty / overly long task titles, empty states for every filter
