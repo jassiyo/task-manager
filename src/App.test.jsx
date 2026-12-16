@@ -103,6 +103,32 @@ describe('adding tasks', () => {
   });
 });
 
+describe('mobile add-task dropdown', () => {
+  // jsdom has no media queries, so this checks the state the CSS relies on.
+  it('opens with the toggle, focuses the title, and closes after adding or on Escape', async () => {
+    const { user } = renderApp();
+    const toggle = screen.getByRole('button', { name: '+ New task' });
+    const panel = document.getElementById('add-task-panel');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'add-task-panel');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).toHaveClass('open');
+    await waitFor(() => expect(within(addForm()).getByLabelText(/^Title/)).toHaveFocus());
+
+    await addTask(user, { title: 'From mobile' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).not.toHaveClass('open');
+    expect(visibleTitles()).toEqual(['From mobile']);
+
+    await user.click(toggle);
+    await user.keyboard('{Escape}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+  });
+});
+
 describe('managing tasks', () => {
   it('toggles completion and filters by status', async () => {
     seed([{ title: 'First' }, { title: 'Second' }]);

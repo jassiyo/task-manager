@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTasks } from './context/TaskContext';
 import { useTheme } from './hooks/useTheme';
 import { getCategories, paginate, selectTasks } from './utils/taskView';
@@ -25,6 +25,10 @@ export default function App() {
   const [theme, toggleTheme] = useTheme();
   const [view, setView] = useState(DEFAULT_VIEW);
   const [page, setPage] = useState(1);
+  // Mobile only: the add form collapses behind a toggle. CSS keeps it always open on wider screens.
+  const [formOpen, setFormOpen] = useState(false);
+  const formToggleRef = useRef(null);
+  const formPanelRef = useRef(null);
 
   const categories = useMemo(() => getCategories(tasks), [tasks]);
 
@@ -50,12 +54,36 @@ export default function App() {
     if (view.filter === 'completed') changes.filter = 'all';
     if (view.category && view.category !== task.category) changes.category = '';
     changeView(changes);
+    setFormOpen(false); // on mobile, close the form to reveal the list
+  }
+
+  function toggleForm() {
+    const opening = !formOpen;
+    setFormOpen(opening);
+    // Wait for the panel to become visible before focusing the title input.
+    if (opening) requestAnimationFrame(() => formPanelRef.current?.querySelector('input')?.focus());
+  }
+
+  function handlePanelKeyDown(e) {
+    if (e.key === 'Escape' && formOpen) {
+      setFormOpen(false);
+      formToggleRef.current?.focus();
+    }
   }
 
   return (
     <main className={styles.app}>
       <header className={styles.header}>
         <h1>Tasks</h1>
+        <button
+          ref={formToggleRef}
+          className={styles.formToggle}
+          aria-expanded={formOpen}
+          aria-controls="add-task-panel"
+          onClick={toggleForm}
+        >
+          {formOpen ? '✕ Close' : '+ New task'}
+        </button>
         <button
           className={styles.theme}
           onClick={toggleTheme}
@@ -72,7 +100,16 @@ export default function App() {
         </p>
       )}
 
-      <TaskForm onAdded={handleAdded} />
+      <div
+        id="add-task-panel"
+        ref={formPanelRef}
+        className={`${styles.formPanel} ${formOpen ? styles.open : ''}`}
+        onKeyDown={handlePanelKeyDown}
+      >
+        <div className={styles.formPanelInner}>
+          <TaskForm onAdded={handleAdded} />
+        </div>
+      </div>
 
       <Toolbar view={effectiveView} onViewChange={changeView} categories={categories} />
 

@@ -15,6 +15,7 @@ A task management app built with **React 19**, **Context API + `useReducer`**, a
 - Priority (low / medium / high) and sorting by newest, due date, or priority
 - Categories, with a category filter and autocomplete from existing categories
 - Dark mode (follows the OS setting by default and is remembered)
+- Mobile: the add form collapses into a "+ New task" dropdown (closes after adding, `Esc` closes it)
 
 **Extras**
 - Pagination (5 per page) that collapses to `1 … 4 5 6 … 10` when there are many pages
@@ -100,7 +101,7 @@ Errors appear under each field after the first submit attempt and update as the 
 
 ## Testing
 
-85 tests with **Vitest** and **React Testing Library**:
+86 tests with **Vitest** and **React Testing Library**:
 
 - **Unit tests** for the reducer, validation, normalization/migration, sorting/filtering/pagination, and date helpers
 - **Integration tests** that render the whole app and use it like a user: adding with validation errors, editing, Escape to cancel, delete/undo, clear completed/undo, filters, pagination behaviour, reloading, corrupted storage, storage-full warning, and cross-tab sync
